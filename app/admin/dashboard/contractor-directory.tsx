@@ -7,6 +7,7 @@ type Contractor = {
   id?: string;
   name: string;
   role: string;
+  jobTitle?: string;
   avatar: string;
   status: string;
   location: string;
@@ -53,6 +54,8 @@ export default function ContractorDirectory({ contractors, payouts }: Contractor
   const [newNoteContent, setNewNoteContent] = useState("");
   const [newNoteAuthor, setNewNoteAuthor] = useState("");
   const [isSubmittingNote, setIsSubmittingNote] = useState(false);
+  const [noteToDelete, setNoteToDelete] = useState<string | null>(null);
+  const [isDeletingNote, setIsDeletingNote] = useState(false);
 
   // 検索フィルタリング
   const filteredContractors = useMemo(() => {
@@ -161,7 +164,8 @@ export default function ContractorDirectory({ contractors, payouts }: Contractor
         setNewNoteAuthor("");
         setIsAddNoteModalOpen(false);
       } else {
-        const errorData = await response.json();
+        const errorData = await response.json().catch(() => ({ error: "ノートの追加に失敗しました" }));
+        console.error("Error response:", errorData);
         alert(errorData.error || "ノートの追加に失敗しました");
       }
     } catch (error) {
@@ -169,6 +173,34 @@ export default function ContractorDirectory({ contractors, payouts }: Contractor
       alert("ノートの追加に失敗しました");
     } finally {
       setIsSubmittingNote(false);
+    }
+  }
+
+  async function handleDeleteNote(noteId: string) {
+    if (!activeContractor?.id || !noteId) {
+      return;
+    }
+
+    setIsDeletingNote(true);
+    try {
+      const response = await fetch(`/api/contractors/${activeContractor.id}/notes?noteId=${noteId}`, {
+        method: "DELETE",
+      });
+
+      if (response.ok) {
+        // ノート一覧から削除
+        setNotes(notes.filter((note) => note.id !== noteId));
+        setNoteToDelete(null);
+      } else {
+        const errorData = await response.json().catch(() => ({ error: "ノートの削除に失敗しました" }));
+        console.error("Error response:", errorData);
+        alert(errorData.error || "ノートの削除に失敗しました");
+      }
+    } catch (error) {
+      console.error("Error deleting note:", error);
+      alert("ノートの削除に失敗しました");
+    } finally {
+      setIsDeletingNote(false);
     }
   }
 
@@ -267,7 +299,14 @@ export default function ContractorDirectory({ contractors, payouts }: Contractor
                         </span>
                         <div>
                           <p className="text-sm font-semibold text-zinc-900">{contractor.name}</p>
-                          <p className="text-xs text-zinc-500">{contractor.role}</p>
+                          <div className="flex flex-wrap items-center gap-2 mt-1">
+                            <p className="text-xs text-zinc-500">{contractor.role}</p>
+                            {contractor.jobTitle && contractor.jobTitle !== "N/A" && contractor.jobTitle && (
+                              <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                                {Array.isArray(contractor.jobTitle) ? contractor.jobTitle[0] : contractor.jobTitle}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500">
@@ -326,10 +365,17 @@ export default function ContractorDirectory({ contractors, payouts }: Contractor
               <span className="flex h-16 w-16 items-center justify-center rounded-full bg-zinc-900/5 text-lg font-semibold text-zinc-700">
                 {activeContractor.avatar}
               </span>
-              <div>
+              <div className="flex-1">
                 <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-600">Contractor Profile</p>
                 <h2 className="mt-2 text-2xl font-semibold text-zinc-950">{activeContractor.name}</h2>
-                <p className="text-sm text-zinc-500">{activeContractor.role}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <p className="text-sm text-zinc-500">{activeContractor.role}</p>
+                  {activeContractor.jobTitle && activeContractor.jobTitle !== "N/A" && activeContractor.jobTitle && (
+                    <span className="inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+                      {Array.isArray(activeContractor.jobTitle) ? activeContractor.jobTitle[0] : activeContractor.jobTitle}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
             <div className="grid gap-6 md:grid-cols-3">
@@ -390,18 +436,43 @@ export default function ContractorDirectory({ contractors, payouts }: Contractor
               ) : notes.length > 0 ? (
                 <div className="space-y-4 max-h-[300px] overflow-y-auto">
                   {notes.map((note) => (
-                    <div key={note.id} className="border-b border-zinc-100 pb-4 last:border-b-0 last:pb-0">
-                      <p className="text-sm text-zinc-900 whitespace-pre-wrap">{note.content}</p>
-                      <div className="mt-2 flex items-center gap-2 text-xs text-zinc-500">
-                        <span>{note.author}</span>
-                        <span>•</span>
-                        <span>{new Date(note.createdAt).toLocaleDateString("ja-JP", {
-                          year: "numeric",
-                          month: "long",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}</span>
+                    <div key={note.id} className="group border-b border-zinc-100 pb-4 last:border-b-0 last:pb-0">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex-1">
+                          <p className="text-sm text-zinc-900 whitespace-pre-wrap">{note.content}</p>
+                          <div className="mt-2 flex items-center gap-2 text-xs text-zinc-500">
+                            <span>{note.author}</span>
+                            <span>•</span>
+                            <span>{new Date(note.createdAt).toLocaleDateString("ja-JP", {
+                              year: "numeric",
+                              month: "long",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}</span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setNoteToDelete(note.id)}
+                          className="opacity-0 group-hover:opacity-100 transition-opacity rounded-full p-1.5 text-zinc-400 hover:text-red-600 hover:bg-red-50"
+                          title="ノートを削除"
+                        >
+                          <svg
+                            className="h-4 w-4"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                            xmlns="http://www.w3.org/2000/svg"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                            />
+                          </svg>
+                        </button>
                       </div>
                     </div>
                   ))}
@@ -481,6 +552,41 @@ export default function ContractorDirectory({ contractors, payouts }: Contractor
                   {isSubmittingNote ? "保存中..." : "保存"}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* ノート削除確認モーダル */}
+      {noteToDelete ? (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-zinc-950/70 px-4 py-8">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="ノートを削除"
+            className="relative w-full max-w-md space-y-6 rounded-3xl border border-zinc-200 bg-white p-8 shadow-2xl shadow-zinc-900/40"
+          >
+            <div>
+              <h2 className="text-2xl font-semibold text-zinc-950">ノートを削除</h2>
+              <p className="mt-2 text-sm text-zinc-500">このノートを削除してもよろしいですか？この操作は取り消せません。</p>
+            </div>
+            <div className="flex gap-3 pt-4">
+              <button
+                type="button"
+                onClick={() => setNoteToDelete(null)}
+                disabled={isDeletingNote}
+                className="flex-1 rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-center text-sm font-semibold text-zinc-700 transition hover:border-zinc-900 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                キャンセル
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeleteNote(noteToDelete)}
+                disabled={isDeletingNote}
+                className="flex-1 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-center text-sm font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isDeletingNote ? "削除中..." : "削除"}
+              </button>
             </div>
           </div>
         </div>

@@ -5,14 +5,14 @@ import { db } from "@/lib/firebase";
 import { auth } from "@/lib/auth";
 
 // GET: 特定のメンバーを取得
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> | { id: string } }) {
   try {
     const session = await auth();
     if (!session?.user) {
       return NextResponse.json({ error: "認証が必要です" }, { status: 401 });
     }
 
-    const { id } = params;
+    const { id } = await Promise.resolve(params);
     const docRef = doc(db, "contractors", id);
     const docSnap = await getDoc(docRef);
 
@@ -23,19 +23,20 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     return NextResponse.json({ id: docSnap.id, ...docSnap.data() });
   } catch (error) {
     console.error("Error fetching contractor:", error);
-    return NextResponse.json({ error: "データの取得に失敗しました" }, { status: 500 });
+    const errorMessage = error instanceof Error ? error.message : "データの取得に失敗しました";
+    return NextResponse.json({ error: errorMessage }, { status: 500 });
   }
 }
 
 // PUT: メンバー情報を更新
-export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
+export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> | { id: string } }) {
   try {
     const session = await auth();
     if (!session?.user) {
       return NextResponse.json({ error: "認証が必要です" }, { status: 401 });
     }
 
-    const { id } = params;
+    const { id } = await Promise.resolve(params);
     const body = await request.json();
     const {
       name,
@@ -103,7 +104,8 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
     return NextResponse.json({ id: updatedDoc.id, ...updatedDoc.data() });
   } catch (error) {
     console.error("Error updating contractor:", error);
-    return NextResponse.json({ error: "メンバーの更新に失敗しました" }, { status: 500 });
+    const errorMessage = error instanceof Error ? error.message : "メンバーの更新に失敗しました";
+    return NextResponse.json({ error: errorMessage }, { status: 500 });
   }
 }
 

@@ -296,7 +296,7 @@ export default function ContractorAddPage() {
             <label className="block">
               <span className="text-sm font-medium text-zinc-700">役職</span>
               <select
-                value={formData.jobTitle}
+                value={Array.isArray(formData.jobTitle) && formData.jobTitle.length > 0 ? formData.jobTitle[0] : (formData.jobTitle || "")}
                 onChange={(e) => handleChange("jobTitle", e.target.value)}
                 className="mt-2 w-full rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-base text-zinc-900 outline-none transition focus:border-zinc-950 focus:ring-2 focus:ring-zinc-950/20"
               >

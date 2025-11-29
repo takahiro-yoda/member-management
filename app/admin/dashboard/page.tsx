@@ -175,6 +175,12 @@ async function getContractors() {
         id: doc.id,
         name: data.name || "",
         role: data.role || "",
+        jobTitle: (() => {
+          const jobTitleValue = data.jobTitle;
+          if (!jobTitleValue) return [];
+          if (Array.isArray(jobTitleValue)) return jobTitleValue.filter((jt: string) => jt && jt !== "N/A");
+          return [jobTitleValue].filter((jt: string) => jt && jt !== "N/A");
+        })(),
         avatar: data.avatar || (data.name ? data.name.charAt(0) : ""),
         status: data.status || "稼働中",
         location: data.location || "東京 / リモート",
@@ -213,6 +219,7 @@ export default async function AdminDashboardPage() {
         id: c.id || "",
         name: c.name || "",
         role: c.role || "",
+        jobTitle: c.jobTitle ? (Array.isArray(c.jobTitle) ? c.jobTitle : [c.jobTitle].filter((jt: string) => jt && jt !== "N/A")) : [],
         avatar: c.avatar || (c.name ? String(c.name).charAt(0) : ""),
         status: c.status || "稼働中",
         location: c.location || "東京 / リモート",

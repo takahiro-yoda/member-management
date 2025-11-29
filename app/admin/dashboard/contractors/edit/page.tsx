@@ -196,7 +196,7 @@ export default function ContractorEditPage() {
       setFormData({
         name: contractor.name ?? "",
         role: contractor.role ?? "",
-        jobTitle: contractor.jobTitle ?? "",
+        jobTitle: contractor.jobTitle ? (Array.isArray(contractor.jobTitle) && contractor.jobTitle.length > 0 ? contractor.jobTitle[0] : (Array.isArray(contractor.jobTitle) ? "" : contractor.jobTitle)) : "",
         avatar: contractor.avatar ?? "",
         status: contractor.status ?? "稼働中",
         location: contractor.location ?? "東京 / リモート",
@@ -343,7 +343,8 @@ export default function ContractorEditPage() {
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
+        const errorData = await response.json().catch(() => ({ error: "更新に失敗しました" }));
+        console.error("Update error response:", errorData);
         throw new Error(errorData.error || "更新に失敗しました");
       }
 
@@ -489,7 +490,7 @@ export default function ContractorEditPage() {
             <label className="block">
               <span className="text-sm font-medium text-zinc-700">役職</span>
               <select
-                value={formData.jobTitle}
+                value={Array.isArray(formData.jobTitle) && formData.jobTitle.length > 0 ? formData.jobTitle[0] : (formData.jobTitle || "")}
                 onChange={(e) => handleChange("jobTitle", e.target.value)}
                 className="mt-2 w-full rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-base text-zinc-900 outline-none transition focus:border-zinc-950 focus:ring-2 focus:ring-zinc-950/20"
               >
